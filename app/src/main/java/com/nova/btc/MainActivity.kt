@@ -1,31 +1,32 @@
 package com.nova.btc
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.net.HttpURLConnection
 import java.net.URL
-import java.security.MessageDigest
-import kotlin.system.measureNanoTime
+import java.util.Locale
 
 private val Navy = Color(0xFF07111F)
 private val Panel = Color(0xFF111F31)
@@ -45,135 +46,153 @@ private fun NovaApp() {
     var address by remember { mutableStateOf("") }
     var balance by remember { mutableStateOf("—") }
     var txCount by remember { mutableStateOf("—") }
-    var status by remember { mutableStateOf("Add a public BTC address to check it") }
+    var status by remember { mutableStateOf("Your balance has not been checked yet.") }
     var loading by remember { mutableStateOf(false) }
-    var running by remember { mutableStateOf(false) }
-    var hashesPerSecond by remember { mutableLongStateOf(0L) }
-    var totalHashes by remember { mutableLongStateOf(0L) }
+    val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
 
-    LaunchedEffect(running) {
-        if (running) {
-            val digest = MessageDigest.getInstance("SHA-256")
-            while (isActive && running) {
-                var count = 0L
-                val elapsed = measureNanoTime {
-                    val until = System.nanoTime() + 1_000_000_000L
-                    while (System.nanoTime() < until) {
-                        digest.digest("NOVA-BTC-LOCAL-TEST-$count".toByteArray())
-                        count++
-                    }
-                }
-                hashesPerSecond = (count * 1_000_000_000L / elapsed.coerceAtLeast(1L))
-                totalHashes += count
-            }
-        } else hashesPerSecond = 0L
+    fun openExternal(url: String) {
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (_: Exception) {
+            // Keep the app usable if no browser is installed.
+        }
     }
 
     MaterialTheme(colorScheme = darkColorScheme(
-        primary = Cyan, background = Navy, surface = Panel,
-        onPrimary = Navy, onBackground = Color.White, onSurface = Color.White
+        primary = Cyan,
+        background = Navy,
+        surface = Panel,
+        onPrimary = Navy,
+        onBackground = Color.White,
+        onSurface = Color.White
     )) {
         Column(Modifier.fillMaxSize().background(Navy)) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp)) {
                 Text("NOVA", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black)
-                Text("BITCOIN COMPANION", color = Cyan, fontSize = 11.sp, letterSpacing = 3.sp)
-                Spacer(Modifier.height(24.dp))
+                Text("BITCOIN REWARDS COMPANION", color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
+                Spacer(Modifier.height(22.dp))
+
                 when (page) {
                     "Home" -> {
-                        Text("Your Bitcoin overview", fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                        Text("Your Bitcoin hub", fontSize = 24.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(14.dp))
                         PanelCard {
-                            Text("VERIFIED WALLET BALANCE", color = Muted, fontSize = 11.sp)
+                            Text("YOUR TRACKED BTC", color = Muted, fontSize = 11.sp)
                             Spacer(Modifier.height(8.dp))
                             Text(balance, color = Cyan, fontSize = 32.sp, fontWeight = FontWeight.Bold)
-                            Text("BTC · Read-only address lookup", color = Muted, fontSize = 12.sp)
-                            Spacer(Modifier.height(12.dp))
+                            Text("Read-only balance from the public Bitcoin network", color = Muted, fontSize = 12.sp)
+                            Spacer(Modifier.height(8.dp))
                             Text("Transactions: $txCount", color = Color.White)
+                            Spacer(Modifier.height(12.dp))
+                            Button(onClick = { page = "Wallet" }, modifier = Modifier.fillMaxWidth()) { Text("Track my wallet") }
                         }
                         Spacer(Modifier.height(14.dp))
                         PanelCard {
-                            Text("NOVA MINING LAB", color = Muted, fontSize = 11.sp)
-                            Text("Local SHA-256 benchmark", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                            Text("Tests your phone's hashing speed. It is NOT Bitcoin mining and earns no BTC.", color = Muted, fontSize = 13.sp)
-                            Spacer(Modifier.height(10.dp))
-                            Button(onClick = { page = "Mining" }, modifier = Modifier.fillMaxWidth()) { Text("Open Mining Lab") }
+                            Text("EARN REAL REWARDS", color = Cyan, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(6.dp))
+                            Text("Earn through third-party tasks and surveys, then withdraw to your own BTC wallet if Bitcoin cash-out is available for your account.", color = Muted, fontSize = 14.sp)
+                            Spacer(Modifier.height(12.dp))
+                            Button(onClick = { page = "Earn" }, modifier = Modifier.fillMaxWidth()) { Text("Open earning options") }
                         }
                         Spacer(Modifier.height(14.dp))
                         PanelCard {
-                            Text("SECURITY FIRST", color = Cyan, fontWeight = FontWeight.Bold)
-                            Text("Only use a public receiving address. Never enter a seed phrase or private key in NOVA BTC.", color = Muted, fontSize = 13.sp)
+                            Text("NO FAKE MINING", color = Cyan, fontWeight = FontWeight.Bold)
+                            Text("A phone cannot mine Bitcoin profitably. NOVA does not invent balances, promise daily income, or ask for your wallet recovery phrase.", color = Muted, fontSize = 13.sp)
                         }
                     }
-                    "Wallet" -> {
-                        Text("Wallet tracker", fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    "Earn" -> {
+                        Text("Earning options", fontSize = 24.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(8.dp))
-                        Text("Paste your public Bitcoin receiving address. This app never asks for your recovery phrase.", color = Muted)
-                        Spacer(Modifier.height(16.dp))
-                        OutlinedTextField(value = address, onValueChange = { address = it.trim() }, modifier = Modifier.fillMaxWidth(), label = { Text("Public BTC address") }, placeholder = { Text("bc1… or 1… or 3…") }, singleLine = true)
-                        Spacer(Modifier.height(12.dp))
-                        Button(onClick = {
-                            if (address.length in 26..90 && address.all { it.isLetterOrDigit() }) {
-                                loading = true
-                                status = "Checking public blockchain data…"
-                            } else status = "That address doesn't look valid. Check it and try again."
-                        }, enabled = !loading, modifier = Modifier.fillMaxWidth()) { Text(if (loading) "Checking…" else "Check balance") }
-                        LaunchedEffect(loading, address) {
-                            if (loading) {
-                                val result = withContext(Dispatchers.IO) {
-                                    runCatching {
-                                        val connection = URL("https://blockchain.info/rawaddr/$address?limit=0").openConnection()
-                                        connection.connectTimeout = 10000
-                                        connection.readTimeout = 10000
-                                        val json = JSONObject(connection.getInputStream().bufferedReader().use { it.readText() })
-                                        val sats = json.optLong("final_balance", 0L)
-                                        val txs = json.optInt("n_tx", 0)
-                                        String.format(java.util.Locale.US, "%.8f", sats / 100_000_000.0) to txs.toString()
-                                    }
-                                }
-                                result.onSuccess {
-                                    balance = it.first
-                                    txCount = it.second
-                                    status = "Balance updated from public blockchain data."
-                                }.onFailure {
-                                    status = "Couldn't reach the public blockchain service. Check your connection and try again."
-                                }
-                                loading = false
-                            }
+                        Text("These are independent reward platforms, not NOVA-owned jobs. Check the offers and Bitcoin withdrawal option shown in your own account before spending time.", color = Muted, fontSize = 14.sp)
+                        Spacer(Modifier.height(14.dp))
+                        PanelCard {
+                            Text("FREECASH", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("Games, surveys and product offers", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text("Freecash advertises BTC withdrawals, but the available tasks, payout methods and minimum depend on your region. Check the Cashout page first.", color = Muted, fontSize = 13.sp)
+                            Spacer(Modifier.height(10.dp))
+                            Button(onClick = { openExternal("https://freecash.com/") }, modifier = Modifier.fillMaxWidth()) { Text("Open Freecash") }
                         }
                         Spacer(Modifier.height(12.dp))
-                        Text(status, color = Muted, fontSize = 13.sp)
-                        if (address.isNotBlank()) {
-                            Spacer(Modifier.height(12.dp))
-                            OutlinedButton(onClick = { clipboard.setText(AnnotatedString(address)) }) { Text("Copy address") }
+                        PanelCard {
+                            Text("COINTIPLY", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("Surveys, games and partner offers", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text("Cointiply supports Bitcoin withdrawals for eligible accounts. Offer availability depends on country and partner inventory. Its published Bitcoin minimum is 50,000 Coins ($5).", color = Muted, fontSize = 13.sp)
+                            Spacer(Modifier.height(10.dp))
+                            Button(onClick = { openExternal("https://www.cointiply.com/") }, modifier = Modifier.fillMaxWidth()) { Text("Open Cointiply") }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        PanelCard {
+                            Text("Protect your time and money", color = Cyan, fontWeight = FontWeight.Bold)
+                            Text("Do not pay to unlock tasks, buy a package, or use a VPN to pretend you are in another country. A task only counts after the provider confirms it.", color = Muted, fontSize = 13.sp)
                         }
                     }
                     else -> {
-                        Text("Mining Lab", fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                        Text("Bitcoin wallet", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(8.dp))
+                        Text("Enter only your public BTC receiving address. Never enter a seed phrase or private key.", color = Muted, fontSize = 14.sp)
+                        Spacer(Modifier.height(14.dp))
+                        OutlinedTextField(value = address, onValueChange = { address = it.trim() }, modifier = Modifier.fillMaxWidth(), label = { Text("Public BTC address") }, placeholder = { Text("bc1… or 1… or 3…") }, singleLine = true)
                         Spacer(Modifier.height(12.dp))
-                        PanelCard {
-                            Text("PHONE SHA-256 TEST", color = Cyan, fontWeight = FontWeight.Bold)
+                        Button(
+                            onClick = {
+                                val clean = address.trim()
+                                val looksValid = clean.length in 26..90 && clean.all { it.isLetterOrDigit() } &&
+                                    (clean.startsWith("bc1", ignoreCase = true) || clean.startsWith("1") || clean.startsWith("3"))
+                                if (!looksValid) {
+                                    status = "That does not look like a standard Bitcoin address. Check it and try again."
+                                } else {
+                                    loading = true
+                                    status = "Checking the public Bitcoin network…"
+                                    scope.launch {
+                                        try {
+                                            val result = withContext(Dispatchers.IO) {
+                                                val connection = URL("https://mempool.space/api/address/$clean").openConnection() as HttpURLConnection
+                                                connection.requestMethod = "GET"
+                                                connection.connectTimeout = 10000
+                                                connection.readTimeout = 10000
+                                                try {
+                                                    if (connection.responseCode != 200) error("Blockchain service error")
+                                                    val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                                                    val stats = json.getJSONObject("chain_stats")
+                                                    val sats = stats.optLong("funded_txo_sum") - stats.optLong("spent_txo_sum")
+                                                    val txs = stats.optInt("tx_count")
+                                                    String.format(Locale.US, "%.8f", sats / 100_000_000.0) to txs.toString()
+                                                } finally {
+                                                    connection.disconnect()
+                                                }
+                                            }
+                                            balance = result.first
+                                            txCount = result.second
+                                            status = "Balance refreshed from mempool.space."
+                                        } catch (_: Exception) {
+                                            status = "Could not fetch the balance. Check your connection and address, then try again."
+                                        } finally {
+                                            loading = false
+                                        }
+                                    }
+                                }
+                            },
+                            enabled = !loading,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(if (loading) "Checking…" else "Check balance") }
+                        Spacer(Modifier.height(12.dp))
+                        Text(status, color = Muted, fontSize = 13.sp)
+                        if (address.isNotBlank()) {
                             Spacer(Modifier.height(10.dp))
-                            Text(if (running) "Benchmark running" else "Ready to test", color = Muted)
-                            Text("%,d".format(hashesPerSecond), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
-                            Text("hashes per second", color = Muted, fontSize = 12.sp)
-                            Spacer(Modifier.height(8.dp))
-                            Text("Total test hashes: %,d".format(totalHashes), color = Muted, fontSize = 12.sp)
-                            Spacer(Modifier.height(14.dp))
-                            Button(onClick = { running = !running }, modifier = Modifier.fillMaxWidth()) {
-                                Text(if (running) "Stop benchmark" else "Start benchmark")
-                            }
+                            OutlinedButton(onClick = { clipboard.setText(AnnotatedString(address)) }) { Text("Copy public address") }
                         }
                         Spacer(Modifier.height(14.dp))
                         PanelCard {
-                            Text("Important distinction", color = Cyan, fontWeight = FontWeight.Bold)
-                            Text("This measures local SHA-256 calculations only. It does not connect to a mining pool, submit Bitcoin shares, or earn rewards. Real Bitcoin mining requires specialized ASIC hardware and a pool account.", color = Muted, fontSize = 13.sp)
+                            Text("Wallet safety", color = Cyan, fontWeight = FontWeight.Bold)
+                            Text("NOVA only reads public blockchain information. It cannot spend your Bitcoin and will never request your recovery words.", color = Muted, fontSize = 13.sp)
                         }
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().background(Panel).padding(8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                listOf("Home", "Wallet", "Mining").forEach { item ->
+            Row(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 6.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                listOf("Home", "Earn", "Wallet").forEach { item ->
                     TextButton(onClick = { page = item }) {
                         Text(item, color = if (page == item) Cyan else Muted, fontWeight = if (page == item) FontWeight.Bold else FontWeight.Normal)
                     }
