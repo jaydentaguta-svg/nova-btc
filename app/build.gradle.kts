@@ -6,7 +6,7 @@ plugins {
 android {
     namespace = "com.nova.btc"
     compileSdk = 35
-    defaultConfig {
+    compileOptions {\n        sourceCompatibility = JavaVersion.VERSION_17\n        targetCompatibility = JavaVersion.VERSION_17\n    }\n    kotlinOptions { jvmTarget = "17" }\n    defaultConfig {
         applicationId = "com.nova.btc"
         minSdk = 23
         targetSdk = 35
