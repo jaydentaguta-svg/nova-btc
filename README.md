@@ -7,3 +7,6 @@ NOVA BTC does not promise Bitcoin mining income. A phone's SHA-256 benchmark is 
 
 ## Build
 Push to `main` or run the **Build Android APK** workflow from GitHub Actions. The debug APK is uploaded as a workflow artifact.
+
+
+Build configuration targets Java and Kotlin 17 consistently.
